@@ -1,0 +1,36 @@
+{
+  "policy_version": "2026.06",
+  "chunking": {
+    "max_chunk_chars": 260,
+    "overlap_chars": 40,
+    "min_chunk_chars": 24
+  },
+  "retrieval": {
+    "bm25_k1": 1.4,
+    "bm25_b": 0.72,
+    "rrf_k": 60,
+    "dense_dim": 64,
+    "bm25_weight": 0.55,
+    "dense_weight": 0.45,
+    "ata_match_boost": 0.12,
+    "top_k": 6,
+    "cache_max_entries": 128
+  },
+  "acl": {
+    "enforce_station_scope": true,
+    "reject_expired_license": true,
+    "reject_suspended_mechanic": true,
+    "default_min_clearance": 1
+  },
+  "pruning": {
+    "allow_draft": false,
+    "allow_revoked": false,
+    "allow_superseded": false,
+    "strict_effective_window": true
+  },
+  "synthesis": {
+    "max_citations_per_answer": 4,
+    "min_evidence_score": 0.005,
+    "require_exact_offset_match": true
+  }
+}

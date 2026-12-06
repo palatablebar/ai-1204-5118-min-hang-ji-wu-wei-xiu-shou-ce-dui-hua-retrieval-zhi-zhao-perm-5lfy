@@ -1,0 +1,108 @@
+{
+  "as_of_utc": "2026-06-15T08:30:00Z",
+  "acl_edition": "ACL-2026-DEGRADED-01",
+  "mechanics": [
+    {
+      "mechanic_id": "MECH-EXPIRED-91",
+      "name": "孙德安",
+      "license_categories": ["B1.1"],
+      "type_ratings": ["A320"],
+      "clearance_level": 3,
+      "station_codes": ["PEK"],
+      "suspended": false,
+      "expiry_utc": "2025-12-31T23:59:59Z"
+    },
+    {
+      "mechanic_id": "MECH-SUSPENDED-92",
+      "name": "韩建国",
+      "license_categories": ["B1.1", "B2"],
+      "type_ratings": ["A320", "C919"],
+      "clearance_level": 4,
+      "station_codes": ["PVG"],
+      "suspended": true,
+      "expiry_utc": "2028-12-31T23:59:59Z"
+    },
+    {
+      "mechanic_id": "MECH-VALID-93",
+      "name": "陆晓峰",
+      "license_categories": ["B1.1"],
+      "type_ratings": ["A320"],
+      "clearance_level": 2,
+      "station_codes": ["PEK"],
+      "suspended": false,
+      "expiry_utc": "2028-06-30T23:59:59Z"
+    }
+  ],
+  "dirty_bulletins": [
+    {
+      "bulletin_id": "AD-DIRTY-29-OLD",
+      "doc_family": "A320-DIRTY-HYD",
+      "revision_no": 1,
+      "title": "含废止标记与脏字符的旧版液压检查单",
+      "aircraft_type": "A320",
+      "ata_chapter": "29-11-00",
+      "required_categories": ["B1.1"],
+      "min_clearance": 1,
+      "allowed_stations": ["PEK"],
+      "status": "SUPERSEDED",
+      "supersedes_id": null,
+      "effective_from": "2025-01-01T00:00:00Z",
+      "effective_until": "2026-01-01T00:00:00Z",
+      "raw_text": "\ufeffＡＴＡ　２９－１１－００\r\n\u200b旧版作废指令：绿系统\u3000压力开关 4021GM 仅需简单复位，力矩 18 N·m。"
+    },
+    {
+      "bulletin_id": "AD-DIRTY-29-CUR",
+      "doc_family": "A320-DIRTY-HYD",
+      "revision_no": 2,
+      "title": "含 BOM、CRLF、全角字符的现行液压修订通告",
+      "aircraft_type": "A320",
+      "ata_chapter": "29-11-00",
+      "required_categories": ["B1.1"],
+      "min_clearance": 2,
+      "allowed_stations": ["PEK"],
+      "status": "ACTIVE",
+      "supersedes_id": "AD-DIRTY-29-OLD",
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_until": null,
+      "raw_text": "\ufeffＡＴＡ　２９－１１－００\r\n\u200b现行修订通告：处理绿系统 PTU 低压告警时，必须拆检歧管止回阀 3082GM，按　24 N·m　复紧并执行保压渗漏校验。\r\n"
+    },
+    {
+      "bulletin_id": "AD-ONLY-OBSOLETE-77",
+      "doc_family": "A320-OBSOLETE-FUEL",
+      "revision_no": 1,
+      "title": "已废止燃油增压泵旧通告（无现行替代正文）",
+      "aircraft_type": "A320",
+      "ata_chapter": "28-21-00",
+      "required_categories": ["B1.1"],
+      "min_clearance": 1,
+      "allowed_stations": ["PEK"],
+      "status": "SUPERSEDED",
+      "supersedes_id": null,
+      "effective_from": "2024-01-01T00:00:00Z",
+      "effective_until": "2025-12-01T00:00:00Z",
+      "raw_text": "ATA 28-21-00 已废止燃油增压泵旧规程：旧型密封圈检查周期 500 飞行小时。"
+    }
+  ],
+  "corrupted_dense_scores": {
+    "AD-DIRTY-29-OLD": "NaN",
+    "AD-DIRTY-29-CUR": "Infinity",
+    "AD-ONLY-OBSOLETE-77": "-Infinity"
+  },
+  "scenarios": [
+    {
+      "name": "expired_license_empty_auth",
+      "mechanic_id": "MECH-EXPIRED-91",
+      "query": "A320 ATA 29-11-00 绿系统 PTU 歧管止回阀复紧力矩是多少？"
+    },
+    {
+      "name": "dirty_text_and_nan_scores",
+      "mechanic_id": "MECH-VALID-93",
+      "query": "A320 ATA 29-11-00 歧管止回阀 3082GM 复紧力矩与渗漏校验要求"
+    },
+    {
+      "name": "only_superseded_refusal",
+      "mechanic_id": "MECH-VALID-93",
+      "query": "A320 ATA 28-21-00 燃油增压泵密封圈检查周期"
+    }
+  ]
+}

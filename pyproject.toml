@@ -1,0 +1,17 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aviation-rag-guard"
+version = "1.0.0"
+description = "Civil aviation maintenance manual conversational RAG with pre-retrieval license ACL filtering and airworthiness directive epoch invalidation."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+aviation-rag-guard = "aviation_rag_guard.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

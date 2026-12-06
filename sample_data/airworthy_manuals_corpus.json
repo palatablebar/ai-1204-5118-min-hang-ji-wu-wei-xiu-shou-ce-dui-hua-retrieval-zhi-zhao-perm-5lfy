@@ -1,0 +1,194 @@
+{
+  "as_of_utc": "2026-06-15T08:30:00Z",
+  "acl_edition": "ACL-2026-Q2-01",
+  "mechanics": [
+    {
+      "mechanic_id": "MECH-A320-01",
+      "name": "陈志远",
+      "license_categories": ["B1.1", "B2"],
+      "type_ratings": ["A320", "A321"],
+      "clearance_level": 3,
+      "station_codes": ["PEK", "PVG"],
+      "suspended": false,
+      "expiry_utc": "2028-12-31T23:59:59Z"
+    },
+    {
+      "mechanic_id": "MECH-B737-02",
+      "name": "林海涛",
+      "license_categories": ["B1.1"],
+      "type_ratings": ["B737NG"],
+      "clearance_level": 2,
+      "station_codes": ["CAN", "SZX"],
+      "suspended": false,
+      "expiry_utc": "2027-09-30T23:59:59Z"
+    },
+    {
+      "mechanic_id": "MECH-C919-03",
+      "name": "周明哲",
+      "license_categories": ["B1.1", "B2"],
+      "type_ratings": ["C919"],
+      "clearance_level": 4,
+      "station_codes": ["PVG", "SHA"],
+      "suspended": false,
+      "expiry_utc": "2029-06-30T23:59:59Z"
+    },
+    {
+      "mechanic_id": "MECH-TRAINEE-04",
+      "name": "赵启明",
+      "license_categories": ["A1"],
+      "type_ratings": ["A320"],
+      "clearance_level": 1,
+      "station_codes": ["PEK"],
+      "suspended": false,
+      "expiry_utc": "2027-03-31T23:59:59Z"
+    }
+  ],
+  "bulletins": [
+    {
+      "bulletin_id": "AD-2025-11-04",
+      "doc_family": "A320-ATA29-PTU",
+      "revision_no": 1,
+      "title": "A320 绿系统 PTU 液压歧管压力开关旧版检查通告",
+      "aircraft_type": "A320",
+      "ata_chapter": "29-11-00",
+      "required_categories": ["B1.1"],
+      "min_clearance": 2,
+      "allowed_stations": ["PEK", "PVG", "CAN"],
+      "status": "SUPERSEDED",
+      "supersedes_id": null,
+      "effective_from": "2025-11-01T00:00:00Z",
+      "effective_until": "2026-04-01T00:00:00Z",
+      "raw_text": "ATA 29-11-00 绿系统 PTU 压力开关旧规程：当 PTU 频繁切入并伴随绿系统低压告警时，仅允许放气后复位压力开关 4021GM，暂不要求拆检歧管止回阀，扭力复紧值按 18 N·m 执行。"
+    },
+    {
+      "bulletin_id": "AD-2026-04-11",
+      "doc_family": "A320-ATA29-PTU",
+      "revision_no": 2,
+      "title": "A320 绿系统 PTU 液压歧管止回阀强制拆检适航通告",
+      "aircraft_type": "A320",
+      "ata_chapter": "29-11-00",
+      "required_categories": ["B1.1"],
+      "min_clearance": 2,
+      "allowed_stations": ["PEK", "PVG", "CAN"],
+      "status": "ACTIVE",
+      "supersedes_id": "AD-2025-11-04",
+      "effective_from": "2026-04-01T00:00:00Z",
+      "effective_until": null,
+      "raw_text": "ATA 29-11-00 现行适航通告 AD-2026-04-11：针对 A320 绿系统 PTU 异常高频作动与低压告警，严禁仅复位压力开关 4021GM。必须先释压绿黄双系统，拆检歧管止回阀 3082GM 滤网是否存在金属碎屑，更换密封圈 NAS1611-014 并按 24 N·m 力矩复紧后完成渗漏测试。"
+    },
+    {
+      "bulletin_id": "AMM-29-11-00-R4",
+      "doc_family": "A320-ATA29-MANIFOLD",
+      "revision_no": 4,
+      "title": "A320 绿系统液压泵与压力传感器排故手册",
+      "aircraft_type": "A320",
+      "ata_chapter": "29-11-00",
+      "required_categories": ["B1.1", "B2"],
+      "min_clearance": 2,
+      "allowed_stations": ["PEK", "PVG"],
+      "status": "ACTIVE",
+      "supersedes_id": null,
+      "effective_from": "2026-01-15T00:00:00Z",
+      "effective_until": null,
+      "raw_text": "ATA 29-11-00 绿系统排故步骤：先通过 ECAM HYD 页面读取绿系统压力传感值。若地面电动泵测试压力低于 2800 PSI 且压力开关 4021GM 触点电阻大于 5 欧姆，需检查线束插头 D312 针脚退针并校对歧管回油量。"
+    },
+    {
+      "bulletin_id": "AMM-24-22-00-R2",
+      "doc_family": "A320-ATA24-IDG",
+      "revision_no": 2,
+      "title": "A320 IDG 滑油超温脱开排故程序",
+      "aircraft_type": "A320",
+      "ata_chapter": "24-22-00",
+      "required_categories": ["B2"],
+      "min_clearance": 2,
+      "allowed_stations": ["PEK", "PVG"],
+      "status": "ACTIVE",
+      "supersedes_id": null,
+      "effective_from": "2026-02-01T00:00:00Z",
+      "effective_until": null,
+      "raw_text": "ATA 24-22-00 IDG 滑油温度告警排故：核对滑油视镜油位与压差指示销是否弹出。若仅滑油温升未超 185 摄氏度，清洁滑油冷却器管路并更换回油滤芯；禁止在发动机运转状态下复位 IDG 脱开环。"
+    },
+    {
+      "bulletin_id": "AMM-32-42-05-R1",
+      "doc_family": "B737NG-ATA32-BRAKE",
+      "revision_no": 1,
+      "title": "B737NG 刹车计量活门作动筒旧版拆装规范",
+      "aircraft_type": "B737NG",
+      "ata_chapter": "32-42-05",
+      "required_categories": ["B1.1"],
+      "min_clearance": 2,
+      "allowed_stations": ["CAN", "SZX"],
+      "status": "SUPERSEDED",
+      "supersedes_id": null,
+      "effective_from": "2025-05-01T00:00:00Z",
+      "effective_until": "2026-03-01T00:00:00Z",
+      "raw_text": "ATA 32-42-05 旧版刹车计量活门规范：B737NG 刹车计量活门回油单向阀螺栓力矩为 110 in-lb，更换活门后允许使用单通道放气检查。"
+    },
+    {
+      "bulletin_id": "AMM-32-42-05-R2",
+      "doc_family": "B737NG-ATA32-BRAKE",
+      "revision_no": 2,
+      "title": "B737NG 刹车计量活门双通道排故与力矩修订版",
+      "aircraft_type": "B737NG",
+      "ata_chapter": "32-42-05",
+      "required_categories": ["B1.1"],
+      "min_clearance": 2,
+      "allowed_stations": ["CAN", "SZX"],
+      "status": "ACTIVE",
+      "supersedes_id": "AMM-32-42-05-R1",
+      "effective_from": "2026-03-01T00:00:00Z",
+      "effective_until": null,
+      "raw_text": "ATA 32-42-05 现行刹车计量活门排故：B737NG 出现左右刹车压力不均时，需同时检测正常与备用双通道防滞伺服阀，活门安装螺栓力矩修订为 135 in-lb 并执行双通道满行程放气。"
+    },
+    {
+      "bulletin_id": "AMM-49-10-00-R3",
+      "doc_family": "C919-ATA49-APU",
+      "revision_no": 3,
+      "title": "C919 APU 引气活门涉密构型排故手册",
+      "aircraft_type": "C919",
+      "ata_chapter": "49-10-00",
+      "required_categories": ["B1.1", "B2"],
+      "min_clearance": 4,
+      "allowed_stations": ["PVG", "SHA"],
+      "status": "ACTIVE",
+      "supersedes_id": null,
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_until": null,
+      "raw_text": "ATA 49-10-00 C919 APU 引气负载控制活门排故：当起动后引气压力波动超过 6 PSI，检查双线圈电磁先导阀供电 28VDC 及蝶阀位置反馈电位计零位标定值，必须由四级密级持照人员签放。"
+    },
+    {
+      "bulletin_id": "SB-A320-32-09",
+      "doc_family": "A320-ATA32-BSCU",
+      "revision_no": 1,
+      "title": "A320 BSCU 通道切换告警一般航线检查单",
+      "aircraft_type": "A320",
+      "ata_chapter": "32-42-00",
+      "required_categories": ["A1", "B1.1", "B2"],
+      "min_clearance": 1,
+      "allowed_stations": ["PEK", "PVG"],
+      "status": "ACTIVE",
+      "supersedes_id": null,
+      "effective_from": "2026-01-01T00:00:00Z",
+      "effective_until": null,
+      "raw_text": "ATA 32-42-00 A320 航线基础检查：出现 BSCU 通道切换瞬时告警时，先在停机位确认轮速传感器线束外观无擦伤，记录 CFDIU 故障代码并通知 B2 放行人员做通道自检。"
+    }
+  ],
+  "demo_conversation": {
+    "session_id": "SESS-A320-HYD-09",
+    "mechanic_id": "MECH-A320-01",
+    "turns": [
+      {
+        "role": "user",
+        "text": "B-6821 号 A320 落地后出现 ATA 29-11-00 绿系统 PTU 频繁作动并伴随低压告警，压力开关 4021GM 怎么排查？"
+      },
+      {
+        "role": "assistant",
+        "text": "请先确认绿黄双系统压力读数及压力开关 4021GM 触点电阻状态。"
+      },
+      {
+        "role": "user",
+        "text": "它现在按旧通告直接复位就行吗？那个歧管止回阀的复紧力矩要求是多少？"
+      }
+    ]
+  }
+}
