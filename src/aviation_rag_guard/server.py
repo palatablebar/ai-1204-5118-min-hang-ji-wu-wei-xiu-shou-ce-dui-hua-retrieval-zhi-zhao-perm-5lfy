@@ -18,6 +18,11 @@ from aviation_rag_guard.bulletin_epoch_index import (
 )
 from aviation_rag_guard.cli import AirworthyRagPipeline, default_policy_path, default_sample_path
 from aviation_rag_guard.license_acl_precheck import BatchAclRequestItem, MechanicLicenseProfile
+from aviation_rag_guard.query_caliber import (
+    CALIBER_LIVE_TROUBLESHOOT,
+    VALID_QUERY_CALIBERS,
+    QueryCaliberError,
+)
 
 ROUTES_TABLE: list[dict[str, str]] = [
     {"method": "GET", "path": "/healthz", "summary": "Liveness, WAL mode, active epoch and config hash"},
@@ -28,7 +33,8 @@ ROUTES_TABLE: list[dict[str, str]] = [
     {"method": "POST", "path": "/api/acl/precheck", "summary": "M2 single or batch license ACL pre-filtering"},
     {"method": "POST", "path": "/api/bulletins", "summary": "M3 optimistic-lock bulletin revision commit"},
     {"method": "POST", "path": "/api/bulletins/supersede", "summary": "M3 atomic bulletin supersede transition"},
-    {"method": "POST", "path": "/api/ask", "summary": "Full M1..M7 grounded troubleshooting QA pipeline"},
+    {"method": "POST", "path": "/api/ask", "summary": "Full M1..M7 live troubleshooting QA pipeline (wall-clock pinned)"},
+    {"method": "POST", "path": "/api/audit/replay", "summary": "Sealed historical audit replay at an explicit as_of instant"},
     {"method": "POST", "path": "/api/audit/export", "summary": "M7 atomic JSON compliance report export"},
 ]
 
@@ -129,16 +135,28 @@ class AviationRagRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/audit":
             mech_filter = params.get("mechanic_id", [None])[0]
+            caliber_filter = params.get("query_caliber", [None])[0]
+            if caliber_filter is not None and caliber_filter not in VALID_QUERY_CALIBERS:
+                self._send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {
+                        "error": f"query_caliber must be one of {list(VALID_QUERY_CALIBERS)}",
+                        "code": "INVALID_QUERY_CALIBER",
+                    },
+                )
+                return
             limit = int(params.get("limit", ["50"])[0])
             entries = self.server.pipeline.ledger_service.list_audit_entries(
                 mechanic_id=mech_filter,
                 limit=limit,
+                query_caliber=caliber_filter,
             )
             summary = self.server.pipeline.ledger_service.compliance_summary()
             self._send_json(
                 HTTPStatus.OK,
                 {
                     "summary": summary.to_dict(),
+                    "replay_events": self.server.pipeline.ledger_service.list_replay_events(),
                     "entries": [item.to_dict() for item in entries],
                 },
             )
@@ -217,16 +235,51 @@ class AviationRagRequestHandler(BaseHTTPRequestHandler):
                     turns = [{"role": "user", "text": body["query"]}]
                 if not isinstance(turns, list):
                     raise ValueError("'turns' list or 'query' string is required")
-                as_of_utc = str(body.get("as_of_utc", "2026-06-15T08:30:00Z"))
+                caliber = str(body.get("query_caliber", CALIBER_LIVE_TROUBLESHOOT)).strip().upper()
+                if caliber not in VALID_QUERY_CALIBERS:
+                    raise QueryCaliberError(
+                        "INVALID_QUERY_CALIBER",
+                        f"query_caliber must be one of {list(VALID_QUERY_CALIBERS)}",
+                    )
+                explicit_as_of = body.get("as_of_utc")
                 session_id = str(body.get("session_id", "SESS-HTTP"))
                 top_k = int(body["top_k"]) if body.get("top_k") is not None else None
                 result = self.server.pipeline.ask(
                     mechanic=mech,
                     turns=turns,
-                    as_of_utc=as_of_utc,
+                    as_of_utc=str(explicit_as_of) if explicit_as_of is not None else None,
                     session_id=session_id,
                     top_k=top_k,
                     dense_score_overrides=body.get("dense_score_overrides"),
+                    query_caliber=caliber,
+                    idempotency_key=body.get("idempotency_key"),
+                )
+                self._send_json(HTTPStatus.OK, result)
+                return
+
+            if path == "/api/audit/replay":
+                mech = self._resolve_mechanic(body)
+                turns = body.get("turns")
+                if turns is None and isinstance(body.get("query"), str):
+                    turns = [{"role": "user", "text": body["query"]}]
+                if not isinstance(turns, list):
+                    raise ValueError("'turns' list or 'query' string is required")
+                replay_as_of = body.get("as_of_utc")
+                if replay_as_of is None or not str(replay_as_of).strip():
+                    raise QueryCaliberError(
+                        "HISTORICAL_AS_OF_REQUIRED",
+                        "historical audit replay requires an explicit as_of_utc",
+                    )
+                session_id = str(body.get("session_id", "SESS-HTTP-REPLAY"))
+                top_k = int(body["top_k"]) if body.get("top_k") is not None else None
+                result = self.server.pipeline.replay_historical(
+                    mechanic=mech,
+                    turns=turns,
+                    as_of_utc=str(replay_as_of),
+                    session_id=session_id,
+                    top_k=top_k,
+                    dense_score_overrides=body.get("dense_score_overrides"),
+                    idempotency_key=body.get("idempotency_key"),
                 )
                 self._send_json(HTTPStatus.OK, result)
                 return
@@ -240,6 +293,7 @@ class AviationRagRequestHandler(BaseHTTPRequestHandler):
                 exported = self.server.pipeline.ledger_service.export_compliance_report(
                     output_path=target,
                     mechanic_id=body.get("mechanic_id"),
+                    query_caliber=body.get("query_caliber"),
                 )
                 self._send_json(
                     HTTPStatus.OK,
@@ -251,6 +305,14 @@ class AviationRagRequestHandler(BaseHTTPRequestHandler):
                 return
 
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Route not found: {path}"})
+        except QueryCaliberError as exc:
+            # Live bypass / missing historical as_of / future replay instant are client errors.
+            status = (
+                HTTPStatus.FORBIDDEN
+                if exc.code == "HISTORICAL_BYPASS_FORBIDDEN"
+                else HTTPStatus.BAD_REQUEST
+            )
+            self._send_json(status, {"error": exc.detail, "code": exc.code})
         except StaleEpochConflictError as exc:
             self._send_json(HTTPStatus.CONFLICT, {"error": str(exc), "code": "STALE_EPOCH_CONFLICT"})
         except EffectiveWindowConflictError as exc:
@@ -283,10 +345,14 @@ def create_server(
     corpus = json.loads(default_sample_path("airworthy_manuals_corpus.json").read_text(encoding="utf-8"))
     mechanics = {item["mechanic_id"]: MechanicLicenseProfile.from_dict(item) for item in corpus["mechanics"]}
 
+    # Pin the demo server wall clock to the corpus reference instant for deterministic live
+    # caliber behavior; production deployments construct AirworthyRagPipeline without clock_fn.
+    reference_instant = str(corpus["as_of_utc"])
     pipeline = AirworthyRagPipeline(
         db_path=resolved_db,
         policy_path=policy_path or default_policy_path(),
         initial_acl_edition=str(corpus["acl_edition"]),
+        clock_fn=lambda: reference_instant,
     )
     if seed_sample and not pipeline.epoch_service.get_snapshot().bulletins:
         pipeline.seed_bulletins(corpus["bulletins"], acl_edition=str(corpus["acl_edition"]))

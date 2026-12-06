@@ -121,6 +121,35 @@ CREATE INDEX IF NOT EXISTS idx_audit_mechanic_epoch
     ON qa_audit_ledger (mechanic_id, epoch);
 """
 
+# Objects introduced after the initial environment snapshot. These are applied separately so
+# databases created by older releases can be migrated in-place before any dependent index runs.
+_POST_SNAPSHOT_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS ledger_replay_events (
+    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    idempotency_key TEXT NOT NULL,
+    audit_id TEXT NOT NULL,
+    query_caliber TEXT NOT NULL,
+    event_kind TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_replay_events_key
+    ON ledger_replay_events (idempotency_key);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_idempotency_key
+    ON qa_audit_ledger (idempotency_key)
+    WHERE idempotency_key IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_audit_caliber
+    ON qa_audit_ledger (query_caliber);
+"""
+
+# Columns added after the initial environment snapshot; applied idempotently to pre-existing DBs.
+_SCHEMA_MIGRATIONS: tuple[tuple[str, str], ...] = (
+    ("qa_audit_ledger", "query_caliber"),
+    ("qa_audit_ledger", "idempotency_key"),
+)
+
 
 def utc_now_iso() -> str:
     """Return current UTC timestamp in ISO-8601 format with Z suffix."""
@@ -214,6 +243,22 @@ class ManualWalStore:
     def _init_schema(self) -> None:
         with self.connect() as conn:
             conn.executescript(SCHEMA_SQL)
+            self._apply_column_migrations(conn)
+            conn.executescript(_POST_SNAPSHOT_SCHEMA_SQL)
+
+    @staticmethod
+    def _apply_column_migrations(conn: sqlite3.Connection) -> None:
+        """Idempotently add post-snapshot columns to databases created by older releases."""
+        column_defs = {
+            "query_caliber": "TEXT NOT NULL DEFAULT 'LIVE_TROUBLESHOOT'",
+            "idempotency_key": "TEXT",
+        }
+        for table, column in _SCHEMA_MIGRATIONS:
+            existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table});").fetchall()}
+            if column not in existing:
+                conn.execute(
+                    f"ALTER TABLE {table} ADD COLUMN {column} {column_defs[column]};"
+                )
 
     @contextlib.contextmanager
     def write_transaction(self) -> Iterator[sqlite3.Connection]:

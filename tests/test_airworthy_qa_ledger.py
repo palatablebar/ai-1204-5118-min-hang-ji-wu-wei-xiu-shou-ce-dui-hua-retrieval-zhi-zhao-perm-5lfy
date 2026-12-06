@@ -121,7 +121,8 @@ class TestAirworthyQaLedger(unittest.TestCase):
     def test_valid_qa_transaction_persists_and_passes_all_invariants(self) -> None:
         """Clean QA transaction persists to SQLite WAL and passes all 5 safety invariants."""
         mask, pruned, sheet = self._run_full()
-        entry, report = self.ledger.record_qa("SESS-01", self.snapshot, mask, pruned, sheet)
+        entry, report, deduped = self.ledger.record_qa("SESS-01", self.snapshot, mask, pruned, sheet)
+        self.assertFalse(deduped)
         self.assertTrue(report.passed)
         self.assertTrue(report.zero_unauthorized_leak)
         self.assertTrue(report.zero_superseded_citation)

@@ -34,14 +34,22 @@ class AirworthyQaLedgerService:
         auth_mask: AuthorizedCorpusMask,
         pruned_bundle: PrunedEvidenceBundle,
         answer_sheet: TroubleshootingAnswerSheet,
-    ) -> tuple[QaAuditEntry, InvariantCheckReport]:
+        idempotency_key: str | None = None,
+    ) -> tuple[QaAuditEntry, InvariantCheckReport, bool]:
         return self._recorder.record_transaction(
             session_id=session_id,
             snapshot=snapshot,
             auth_mask=auth_mask,
             pruned_bundle=pruned_bundle,
             answer_sheet=answer_sheet,
+            idempotency_key=idempotency_key,
         )
+
+    def find_recorded(self, idempotency_key: str):
+        return self._recorder.find_by_idempotency_key(idempotency_key)
+
+    def list_replay_events(self, limit: int = 100) -> list[dict[str, Any]]:
+        return self._recorder.list_replay_events(limit=limit)
 
     def check_invariants(
         self,
@@ -56,8 +64,11 @@ class AirworthyQaLedgerService:
         self,
         mechanic_id: str | None = None,
         limit: int = 50,
+        query_caliber: str | None = None,
     ) -> list[QaAuditEntry]:
-        return self._recorder.list_entries(mechanic_id=mechanic_id, limit=limit)
+        return self._recorder.list_entries(
+            mechanic_id=mechanic_id, limit=limit, query_caliber=query_caliber
+        )
 
     def get_audit_payload(self, audit_id: str) -> dict[str, Any] | None:
         return self._recorder.get_payload(audit_id)
@@ -70,9 +81,11 @@ class AirworthyQaLedgerService:
         output_path: str | Path,
         mechanic_id: str | None = None,
         limit: int = 100,
+        query_caliber: str | None = None,
     ) -> Path:
         return self._recorder.export_report_atomic(
             output_path=output_path,
             mechanic_id=mechanic_id,
             limit=limit,
+            query_caliber=query_caliber,
         )

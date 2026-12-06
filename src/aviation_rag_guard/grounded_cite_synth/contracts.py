@@ -21,6 +21,7 @@ class VerifiedCitation:
     raw_excerpt: str
     normalized_excerpt: str
     offset_verified: bool
+    historical_governing: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -35,6 +36,7 @@ class VerifiedCitation:
             "raw_excerpt": self.raw_excerpt,
             "normalized_excerpt": self.normalized_excerpt,
             "offset_verified": self.offset_verified,
+            "historical_governing": self.historical_governing,
         }
 
 
@@ -80,14 +82,19 @@ class TroubleshootingAnswerSheet:
     citations: tuple[VerifiedCitation, ...]
     pruned_superseded_notice: tuple[str, ...]
     all_offsets_verified: bool
+    query_caliber: str = "LIVE_TROUBLESHOOT"
 
     def cited_doc_ids(self) -> tuple[str, ...]:
         return tuple(sorted({cite.doc_id for cite in self.citations}))
+
+    def historical_governing_doc_ids(self) -> tuple[str, ...]:
+        return tuple(sorted({cite.doc_id for cite in self.citations if cite.historical_governing}))
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "mechanic_id": self.mechanic_id,
             "as_of_utc": self.as_of_utc,
+            "query_caliber": self.query_caliber,
             "epoch": self.epoch,
             "acl_edition": self.acl_edition,
             "config_hash": self.config_hash,
@@ -100,4 +107,5 @@ class TroubleshootingAnswerSheet:
             "citations": [cite.to_dict() for cite in self.citations],
             "pruned_superseded_notice": list(self.pruned_superseded_notice),
             "all_offsets_verified": self.all_offsets_verified,
+            "historical_governing_doc_ids": list(self.historical_governing_doc_ids()),
         }

@@ -81,11 +81,13 @@ class PrunedEvidenceBundle:
     superseded_doc_ids: tuple[str, ...]
     active_replacement_map: dict[str, str]
     accounting_conserved: bool
+    query_caliber: str = "LIVE_TROUBLESHOOT"
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "mechanic_id": self.mechanic_id,
             "as_of_utc": self.as_of_utc,
+            "query_caliber": self.query_caliber,
             "epoch": self.epoch,
             "acl_edition": self.acl_edition,
             "config_hash": self.config_hash,

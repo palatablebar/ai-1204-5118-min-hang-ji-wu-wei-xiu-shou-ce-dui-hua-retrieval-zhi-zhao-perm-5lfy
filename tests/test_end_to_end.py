@@ -254,7 +254,12 @@ class TestEndToEndAirworthyRag(unittest.TestCase):
     def test_cross_module_wal_state_propagation_across_five_modules(self) -> None:
         """M3 WAL commit propagates epoch & config_hash to M2, M4 (cache invalidation), M5, M6, M7."""
         db_file = self.tmp_dir / "propagation.db"
-        pipeline = AirworthyRagPipeline(db_file, initial_acl_edition="ACL-PROP-1")
+        fixed_instant = "2026-06-15T08:00:00Z"
+        pipeline = AirworthyRagPipeline(
+            db_file,
+            initial_acl_edition="ACL-PROP-1",
+            clock_fn=lambda: fixed_instant,
+        )
         pipeline.seed_bulletins(
             [
                 {
@@ -287,8 +292,8 @@ class TestEndToEndAirworthyRag(unittest.TestCase):
             expiry_utc="2028-12-31T00:00:00Z",
         )
         q_turns = [{"role": "user", "text": "A320 ATA 29-11-00 绿系统歧管止回阀 3082GM 力矩是多少？"}]
-        r1 = pipeline.ask(mech, q_turns, as_of_utc="2026-06-15T08:00:00Z", session_id="P1")
-        r2 = pipeline.ask(mech, q_turns, as_of_utc="2026-06-15T08:00:00Z", session_id="P2")
+        r1 = pipeline.ask(mech, q_turns, session_id="P1")
+        r2 = pipeline.ask(mech, q_turns, session_id="P2")
         self.assertTrue(r2["retrieval"]["cache_hit"])
         self.assertEqual([c["doc_id"] for c in r1["answer_sheet"]["citations"]], ["AD-PROP-V1"])
 
@@ -316,7 +321,7 @@ class TestEndToEndAirworthyRag(unittest.TestCase):
             ),
             expected_epoch=snap.epoch,
         )
-        r3 = pipeline.ask(mech, q_turns, as_of_utc="2026-06-15T08:00:00Z", session_id="P3")
+        r3 = pipeline.ask(mech, q_turns, session_id="P3")
         self.assertFalse(r3["retrieval"]["cache_hit"])
         self.assertGreater(r3["epoch"], r1["epoch"])
         self.assertNotEqual(r3["config_hash"], r1["config_hash"])
@@ -327,7 +332,12 @@ class TestEndToEndAirworthyRag(unittest.TestCase):
     def test_anti_naive_counterexample_pre_acl_and_prune_beat_naive_topk(self) -> None:
         """Anti-naive proof: naive top-1 keyword match would leak restricted or superseded ADs."""
         db_file = self.tmp_dir / "anti_naive.db"
-        pipeline = AirworthyRagPipeline(db_file, initial_acl_edition="ACL-AN-1")
+        anti_naive_instant = "2026-06-15T08:00:00Z"
+        pipeline = AirworthyRagPipeline(
+            db_file,
+            initial_acl_edition="ACL-AN-1",
+            clock_fn=lambda: anti_naive_instant,
+        )
         pipeline.seed_bulletins(
             [
                 {
@@ -394,7 +404,6 @@ class TestEndToEndAirworthyRag(unittest.TestCase):
         res = pipeline.ask(
             mech,
             [{"role": "user", "text": "ATA 29-11-00 止回阀 3082GM 如何处置？"}],
-            as_of_utc="2026-06-15T08:00:00Z",
             session_id="ANTI-NAIVE",
         )
         cited = [c["doc_id"] for c in res["answer_sheet"]["citations"]]

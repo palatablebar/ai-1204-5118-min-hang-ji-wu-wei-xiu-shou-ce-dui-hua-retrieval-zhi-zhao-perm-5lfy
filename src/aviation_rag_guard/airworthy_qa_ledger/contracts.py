@@ -51,6 +51,8 @@ class QaAuditEntry:
     invariants_passed: bool
     invariant_errors: tuple[str, ...]
     created_at: str
+    query_caliber: str = "LIVE_TROUBLESHOOT"
+    idempotency_key: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -58,6 +60,8 @@ class QaAuditEntry:
             "session_id": self.session_id,
             "mechanic_id": self.mechanic_id,
             "as_of_utc": self.as_of_utc,
+            "query_caliber": self.query_caliber,
+            "idempotency_key": self.idempotency_key,
             "epoch": self.epoch,
             "acl_edition": self.acl_edition,
             "config_hash": self.config_hash,
@@ -85,6 +89,9 @@ class LedgerComplianceSummary:
     invariant_failed_entries: int
     total_pruned_candidates: int
     distinct_epochs: tuple[int, ...]
+    live_troubleshoot_entries: int = 0
+    historical_audit_entries: int = 0
+    deduplicated_replays: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -95,4 +102,7 @@ class LedgerComplianceSummary:
             "invariant_failed_entries": self.invariant_failed_entries,
             "total_pruned_candidates": self.total_pruned_candidates,
             "distinct_epochs": list(self.distinct_epochs),
+            "live_troubleshoot_entries": self.live_troubleshoot_entries,
+            "historical_audit_entries": self.historical_audit_entries,
+            "deduplicated_replays": self.deduplicated_replays,
         }

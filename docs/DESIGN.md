@@ -15,13 +15,14 @@
 
 | 子系统 | 核心职责 | 调用入口 | 关键源码 | 对应测试 |
 | --- | --- | --- | --- | --- |
+| `query_caliber` | 双查询口径互斥护栏（现场排故锚定墙钟拒历史绕过；历史审计强制显式时点、只召回原窗口统领版本）与确定性幂等键派生 | 模块门面 `caliber.py` | `src/aviation_rag_guard/query_caliber/contracts.py`, `src/aviation_rag_guard/query_caliber/caliber.py` | `tests/test_query_caliber.py`, `tests/test_query_caliber_pipeline.py` |
 | `troubleshoot_rewriter` | 多轮排故追问指代补全、ATA 章节边界切分与原文字符级 Offset 精确映射 | 模块门面 `service.py` | `src/aviation_rag_guard/troubleshoot_rewriter/contracts.py`, `src/aviation_rag_guard/troubleshoot_rewriter/span_rewriter.py`, `src/aviation_rag_guard/troubleshoot_rewriter/service.py` | `tests/test_troubleshoot_rewriter.py` |
 | `license_acl_precheck` | 机务机型执照、类别、密级与航站 ACL 检索前置强过滤及单条/拼批不变性隔离 | 模块门面 `service.py` | `src/aviation_rag_guard/license_acl_precheck/contracts.py`, `src/aviation_rag_guard/license_acl_precheck/acl_gate.py`, `src/aviation_rag_guard/license_acl_precheck/service.py` | `tests/test_license_acl_precheck.py` |
 | `bulletin_epoch_index` | SQLite WAL 适航通告修订链乐观锁版本推进、生效时间窗冲突拦截与配置哈希指纹 | 模块门面 `service.py` | `src/aviation_rag_guard/bulletin_epoch_index/contracts.py`, `src/aviation_rag_guard/bulletin_epoch_index/epoch_ledger.py`, `src/aviation_rag_guard/bulletin_epoch_index/service.py` | `tests/test_bulletin_epoch_index.py` |
 | `manual_hybrid_fetch` | 授权子集内 BM25 + 语义向量 RRF 秩融合检索、数值稳定归一、空授权安全返回与缓存版本失效 | 模块门面 `service.py` | `src/aviation_rag_guard/manual_hybrid_fetch/contracts.py`, `src/aviation_rag_guard/manual_hybrid_fetch/hybrid_ranker.py`, `src/aviation_rag_guard/manual_hybrid_fetch/service.py` | `tests/test_manual_hybrid_fetch.py` |
-| `superseded_doc_prune` | 按查询时点裁剪已作废、被替代、撤销、草稿及未生效/过期通告片段并追踪替代链路 | 模块门面 `service.py` | `src/aviation_rag_guard/superseded_doc_prune/contracts.py`, `src/aviation_rag_guard/superseded_doc_prune/validity_pruner.py`, `src/aviation_rag_guard/superseded_doc_prune/service.py` | `tests/test_superseded_doc_prune.py` |
-| `grounded_cite_synth` | 逐句原文偏移核验与可溯源排故答复单合成，授权为空或仅命中作废条目时显式拒答 | 模块门面 `service.py` | `src/aviation_rag_guard/grounded_cite_synth/contracts.py`, `src/aviation_rag_guard/grounded_cite_synth/cite_synthesizer.py`, `src/aviation_rag_guard/grounded_cite_synth/service.py` | `tests/test_grounded_cite_synth.py` |
-| `airworthy_qa_ledger` | 排故问答权限与版本溯源审计台账持久化、原子 JSON 导出及零越权零废止守恒核验 | 模块门面 `service.py` | `src/aviation_rag_guard/airworthy_qa_ledger/contracts.py`, `src/aviation_rag_guard/airworthy_qa_ledger/audit_recorder.py`, `src/aviation_rag_guard/airworthy_qa_ledger/service.py` | `tests/test_airworthy_qa_ledger.py` |
+| `superseded_doc_prune` | 按查询时点与查询口径裁剪：现场口径剔除作废/替代/撤销/草稿/窗外片段；历史口径仅保留原窗口统领版本并隔离后生效修订 | 模块门面 `service.py` | `src/aviation_rag_guard/superseded_doc_prune/contracts.py`, `src/aviation_rag_guard/superseded_doc_prune/validity_pruner.py`, `src/aviation_rag_guard/superseded_doc_prune/service.py` | `tests/test_superseded_doc_prune.py`, `tests/test_query_caliber_pipeline.py` |
+| `grounded_cite_synth` | 逐句原文偏移核验与可溯源排故答复单合成，历史口径引用标注统领版本佐证，授权为空或仅命中作废条目时显式拒答 | 模块门面 `service.py` | `src/aviation_rag_guard/grounded_cite_synth/contracts.py`, `src/aviation_rag_guard/grounded_cite_synth/cite_synthesizer.py`, `src/aviation_rag_guard/grounded_cite_synth/service.py` | `tests/test_grounded_cite_synth.py`, `tests/test_query_caliber_pipeline.py` |
+| `airworthy_qa_ledger` | 口径与版本溯源审计台账持久化、口径感知零废止核验、幂等键去重（重跑不重复占位）与原子 JSON 导出 | 模块门面 `service.py` | `src/aviation_rag_guard/airworthy_qa_ledger/contracts.py`, `src/aviation_rag_guard/airworthy_qa_ledger/audit_recorder.py`, `src/aviation_rag_guard/airworthy_qa_ledger/service.py` | `tests/test_airworthy_qa_ledger.py`, `tests/test_query_caliber_pipeline.py` |
 
 ## 3. 边界条件与可靠性设计
 
@@ -37,12 +38,16 @@
 | 多路异构分数融合与位置纠偏 | RRF 秩融合对异常量级向量分数具备尺度不变性 | 且检索缓存绑定 `config_hash`，M3 提交修订后自动失效驱逐旧缓存 | `src/aviation_rag_guard/manual_hybrid_fetch/hybrid_ranker.py:183`, `src/aviation_rag_guard/manual_hybrid_fetch/hybrid_ranker.py:345` | `tests/test_manual_hybrid_fetch.py::TestManualHybridFetch::test_rrf_scale_invariance_and_epoch_cache_invalidation` |
 | 单条与拼批推理结果一致性 | 拼批评估多位机务（高密级、低密级、停飞）权限掩码时无跨请求共享状态 | 每位机务授权结果与单条独立执行逐比特一致 | `src/aviation_rag_guard/license_acl_precheck/acl_gate.py:162`, `src/aviation_rag_guard/license_acl_precheck/acl_gate.py:189` | `tests/test_license_acl_precheck.py::TestLicenseAclPrecheck::test_batch_vs_single_invariance_and_zero_bleed` |
 | 版本与参数变更缓存自动失效 | 边界输入与退化状态处理（版本与参数变更缓存自动失效） | 规范化 JSON 摘要 `config_hash` 绑定 `epoch`、`acl_edition`、`policy_hash` 与全部通告摘要，任何修订或策略变动均生成新指纹并贯穿全链路 | `src/aviation_rag_guard/bulletin_epoch_index/epoch_ledger.py:75` | `tests/test_bulletin_epoch_index.py::TestBulletinEpochIndex::test_config_hash_mutates_on_bulletin_acl_and_policy_change` |
+| 双口径互斥与历史版本封存 | 通告被替代后旧版整体封存，但现场拦废线不能因放开历史时点而松动 | M0 将现场排故锚定墙钟并拒绝显式历史 `as_of`；历史审计独立入口强制显式时点，M5 仅放行原窗口内统领版本并隔离后生效修订，M7 分别留痕 | `src/aviation_rag_guard/query_caliber/caliber.py:24`, `src/aviation_rag_guard/superseded_doc_prune/validity_pruner.py:63` | `tests/test_query_caliber_pipeline.py::TestDualCaliberPipeline` |
+| 重跑幂等不重复占位 | 同一逻辑问答/回放被重复提交或并发重放 | 确定性 `idempotency_key` + 部分唯一索引在 `BEGIN IMMEDIATE` 事务内收敛，命中既有行只追加 `DEDUPLICATED_REPLAY` 事件 | `src/aviation_rag_guard/airworthy_qa_ledger/audit_recorder.py:171` | `tests/test_query_caliber_pipeline.py::TestDualCaliberPipeline::test_replay_rerun_is_deduplicated_and_never_occupies_a_second_ledger_row` |
 
 ## 4. 核心不变式与一致性约束
 
 - **版本与缓存一致性**：每次策略、词典、特征契约或权限配置发生发布或回滚，均生成确定性配置指纹并同步失效关联子系统缓存。
 - **并发写原子性**：所有状态切换均在 SQLite WAL 事务内执行版本校验与原子落盘，过期提交直接拒绝并保留错误码。
 - **数值与边界稳定性**：概率归一化、方差归约与空集指标计算均经过极端值保护，确保无 `NaN` / `Inf` 或除零异常。
+- **双口径互斥**：现场排故与历史审计回放为两条互斥口径，分别在答复单（`query_caliber`、`historical_governing`）、引文校验（口径感知零废止核验）与审计台账（`query_caliber`、`idempotency_key`、`ledger_replay_events`）三处留痕。
+- **重跑幂等**：相同逻辑请求重放不产生第二条台账记录，仅在重放事件流追加去重事件，保证台账行数与真实唯一问答次数一致。
 
 ## 5. 运行边界与非目标范围
 

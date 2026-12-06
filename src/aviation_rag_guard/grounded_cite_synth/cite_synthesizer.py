@@ -9,6 +9,7 @@ from aviation_rag_guard.grounded_cite_synth.contracts import (
     TroubleshootingAnswerSheet,
     VerifiedCitation,
 )
+from aviation_rag_guard.query_caliber import CALIBER_HISTORICAL_AUDIT
 from aviation_rag_guard.superseded_doc_prune.contracts import (
     PrunedEvidenceBundle,
     RetainedEvidenceItem,
@@ -61,12 +62,25 @@ def _select_best_sentence(
 
 
 def _build_pruned_notices(pruned_bundle: PrunedEvidenceBundle) -> tuple[str, ...]:
+    historical = pruned_bundle.query_caliber == CALIBER_HISTORICAL_AUDIT
     notices: list[str] = []
     seen: set[str] = set()
     for dropped in pruned_bundle.pruned:
         if dropped.doc_id in seen:
             continue
         seen.add(dropped.doc_id)
+        if historical:
+            if dropped.prune_reason == "NOT_YET_EFFECTIVE":
+                notices.append(
+                    f"审计回放已隔离修订 {dropped.doc_id}（原因：{dropped.prune_reason}，"
+                    "该修订在回放时点之后才生效，不得混入历史依据）"
+                )
+            else:
+                notices.append(
+                    f"审计回放未召回条目 {dropped.doc_id}（原因：{dropped.prune_reason}，"
+                    "不属于回放时点原有效窗口内的统领版本）"
+                )
+            continue
         if dropped.replacement_bulletin_id:
             notices.append(
                 f"已过滤作废/失效条目 {dropped.doc_id}（原因：{dropped.prune_reason}，现行替代版本：{dropped.replacement_bulletin_id}）"
@@ -90,6 +104,8 @@ def synthesize_grounded_sheet(
     max_citations = max(1, int(policy.get("max_citations_per_answer", 4)))
     min_score = float(policy.get("min_evidence_score", 0.005))
     require_exact_offset = bool(policy.get("require_exact_offset_match", True))
+    historical = pruned_bundle.query_caliber == CALIBER_HISTORICAL_AUDIT
+    caliber = pruned_bundle.query_caliber
 
     notices = _build_pruned_notices(pruned_bundle)
 
@@ -109,6 +125,7 @@ def synthesize_grounded_sheet(
             citations=(),
             pruned_superseded_notice=notices,
             all_offsets_verified=True,
+            query_caliber=caliber,
         )
 
     citations: list[VerifiedCitation] = []
@@ -120,7 +137,8 @@ def synthesize_grounded_sheet(
             break
         if item.hit.rrf_score < min_score:
             continue
-        if item.bulletin.status != "ACTIVE":
+        if not historical and item.bulletin.status != "ACTIVE":
+            # Live troubleshooting: only currently ACTIVE bulletins may be cited.
             continue
 
         doc_id = item.bulletin.bulletin_id
@@ -139,6 +157,10 @@ def synthesize_grounded_sheet(
 
         used_spans.add(span_key)
         tag = f"[C{len(citations) + 1}]"
+        is_historical_governing = historical and item.validity_verdict in (
+            "HISTORICAL_GOVERNING_REVISION",
+            "HISTORICAL_ACTIVE_WINDOW",
+        )
         citation = VerifiedCitation(
             citation_tag=tag,
             doc_id=doc_id,
@@ -151,12 +173,21 @@ def synthesize_grounded_sheet(
             raw_excerpt=raw_excerpt,
             normalized_excerpt=norm_excerpt,
             offset_verified=offset_ok,
+            historical_governing=is_historical_governing,
         )
         citations.append(citation)
-        step_statement = (
-            f"{tag} 依据现行 {doc_id}（Rev.{item.bulletin.revision_no}，{item.bulletin.aircraft_type} "
-            f"ATA {item.hit.ata_chapter}）：{norm_excerpt}"
-        )
+        if historical:
+            step_statement = (
+                f"{tag} 审计回放时点 {pruned_bundle.as_of_utc} 的统领版本 {doc_id}"
+                f"（Rev.{item.bulletin.revision_no}，{item.bulletin.aircraft_type} "
+                f"ATA {item.hit.ata_chapter}，原有效窗口 "
+                f"[{item.bulletin.effective_from}, {item.bulletin.effective_until or 'INF'})）：{norm_excerpt}"
+            )
+        else:
+            step_statement = (
+                f"{tag} 依据现行 {doc_id}（Rev.{item.bulletin.revision_no}，{item.bulletin.aircraft_type} "
+                f"ATA {item.hit.ata_chapter}）：{norm_excerpt}"
+            )
         steps.append(
             GroundedStepClaim(
                 step_index=len(steps) + 1,
@@ -171,11 +202,19 @@ def synthesize_grounded_sheet(
 
     if not citations:
         if not pruned_bundle.retained and pruned_bundle.pruned:
-            status = "REFUSED_ONLY_SUPERSEDED"
-            reason = "ALL_MATCHING_BULLETINS_SUPERSEDED_OR_OUT_OF_WINDOW"
-            summary = (
-                "拒答：命中条目均已作废、被替代或超出查询生效时间窗，严禁引用废止通告生成排故建议。"
-            )
+            if historical:
+                status = "REFUSED_HISTORICAL_NO_GOVERNING_REVISION"
+                reason = "NO_GOVERNING_REVISION_INSIDE_ORIGINAL_WINDOW"
+                summary = (
+                    "拒答：审计回放时点原有效窗口内不存在可召回的统领版本，"
+                    "且回放时点之后才生效的修订严禁混入历史复盘依据。"
+                )
+            else:
+                status = "REFUSED_ONLY_SUPERSEDED"
+                reason = "ALL_MATCHING_BULLETINS_SUPERSEDED_OR_OUT_OF_WINDOW"
+                summary = (
+                    "拒答：命中条目均已作废、被替代或超出查询生效时间窗，严禁引用废止通告生成排故建议。"
+                )
         else:
             status = "REFUSED_NO_VALID_EVIDENCE"
             reason = (
@@ -199,15 +238,24 @@ def synthesize_grounded_sheet(
             citations=(),
             pruned_superseded_notice=notices,
             all_offsets_verified=True,
+            query_caliber=caliber,
         )
 
     all_verified = all(c.offset_verified for c in citations) and all(s.verified for s in steps)
     cited_labels = "、".join(f"{c.doc_id}(R{c.revision_no})" for c in citations)
-    summary_lines = [
-        f"已依据现行有效授权手册（{cited_labels}）生成 {len(steps)} 条可溯源排故核验项。"
-    ]
-    if notices:
-        summary_lines.append(f"本次已自动拦截 {len(notices)} 项作废/失效通告。")
+    if historical:
+        summary_lines = [
+            f"审计回放已按回放时点 {pruned_bundle.as_of_utc} 召回 {len(steps)} 条原有效窗口内统领版本依据（{cited_labels}），"
+            "回放时点之后生效的修订均未混入。"
+        ]
+        if notices:
+            summary_lines.append(f"本次回放已隔离 {len(notices)} 项窗外/未生效/废止条目。")
+    else:
+        summary_lines = [
+            f"已依据现行有效授权手册（{cited_labels}）生成 {len(steps)} 条可溯源排故核验项。"
+        ]
+        if notices:
+            summary_lines.append(f"本次已自动拦截 {len(notices)} 项作废/失效通告。")
     summary_text = " ".join(summary_lines)
 
     return TroubleshootingAnswerSheet(
@@ -225,6 +273,7 @@ def synthesize_grounded_sheet(
         citations=tuple(citations),
         pruned_superseded_notice=notices,
         all_offsets_verified=all_verified,
+        query_caliber=caliber,
     )
 
 
